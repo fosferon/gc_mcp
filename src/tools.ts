@@ -581,10 +581,10 @@ Use include_superseded: true for historical audits.`,
           '"linear" (default) = local facts only, recency-weighted. "deep" = includes HS-imports. "full" = everything, pure BM25 (debug).',
         ),
       hindsight: z
-        .enum(["never", "fallback", "always"])
+        .enum(["never", "fallback", "always", "hindsight_only"])
         .optional()
         .describe(
-          '"never" = local only, "fallback" = use if no local results, "always" = always query the deep-memory backend too',
+          '"never" = local only, "fallback" = use if no local results, "always" = always query the deep-memory backend too, "hindsight_only" = ask the deep-memory backend alone',
         ),
       include_superseded: zBoolean()
         .optional()
@@ -1160,9 +1160,27 @@ Actions: health, recall, reflect, retain.`,
         .record(z.any())
         .optional()
         .describe("Metadata for retained content (for retain)"),
+      timeout: zTimeout()
+        .optional()
+        .describe(
+          "How long to wait for the answer, in seconds. Accepts string-of-int / 'none' / 'infinity' / 'infinite'. Default 15 s.",
+        ),
     }),
   },
-  async (params) => daemonCall("/gc/hindsight", params),
+  async (params) => {
+    // `timeout` is this shim's own wait for the answer, in seconds: the daemon's
+    // /gc/hindsight takes none, so it is not forwarded. Nothing given keeps the
+    // 15 s default of every daemon call; "none" / "infinity" / "infinite" wait
+    // without a deadline.
+    let clientTimeoutMs: number | null | undefined = 15_000;
+    if (isNoDeadline(params.timeout)) {
+      clientTimeoutMs = null;
+    } else if (typeof params.timeout === "number" && params.timeout > 0) {
+      clientTimeoutMs = params.timeout * 1000;
+    }
+    const { timeout: _timeout, ...forwarded } = params;
+    return daemonCall("/gc/hindsight", forwarded, clientTimeoutMs);
+  },
 );
 
 // ════════════════════════════════════════════════════════════════
