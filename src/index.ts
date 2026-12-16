@@ -1020,12 +1020,18 @@ async function startStreamableHttpServer(): Promise<void> {
         const session = sessionId ? sessions.get(sessionId) : undefined;
 
         if (!session) {
-          if (sessionId || !isInitializePayload(body)) {
-            writeJsonError(
-              res,
-              400,
-              "Bad Request: No valid session ID provided",
-            );
+          // An unknown session id and a missing one are different failures.
+          // The id this process no longer knows (it restarted) gets 404, the
+          // answer the GET / DELETE branch below already gives: the client then
+          // starts a new session instead of posting to a dead one. 400 is for a
+          // request that carries no id at all and is not initialize.
+          if (sessionId) {
+            writeJsonError(res, 404, "Unknown MCP session ID");
+            return;
+          }
+
+          if (!isInitializePayload(body)) {
+            writeJsonError(res, 400, "Bad Request: Missing MCP session ID");
             return;
           }
 
