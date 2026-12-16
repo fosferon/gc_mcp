@@ -924,19 +924,27 @@ Actions: health, recall, reflect, retain.`,
                 .describe("Metadata for retained content (for retain)"),
             timeout: zTimeout()
                 .optional()
-                .describe("How long to wait for the answer, in seconds. Accepts string-of-int / 'none' / 'infinity' / 'infinite'. Default 15 s."),
+                .describe("How long to wait for the answer, in seconds. Accepts string-of-int / 'none' / 'infinity' / 'infinite'. Default 15 s; 300 s for reflect, which is a synthesis a model writes."),
         }),
     }, async (params) => {
-        // `timeout` is this shim's own wait for the answer, in seconds: the daemon's
-        // /gc/hindsight takes none, so it is not forwarded. Nothing given keeps the
-        // 15 s default of every daemon call; "none" / "infinity" / "infinite" wait
-        // without a deadline.
+        // `timeout` is this shim's own wait for the answer: the daemon's
+        // /gc/hindsight takes none, so it is not forwarded.
+        // - "none" / "infinity" / "infinite" → no client abort at all.
+        // - a number → that many seconds.
+        // - reflect, nothing given → 300 s: a synthesis a model writes takes about
+        //   30 s on a small bank, and the daemon may still be working at 15 s. 300 s
+        //   also covers the daemon's own worst case, four attempts of 60 s.
+        // - every other action, nothing given → the 15 s default: health and recall
+        //   answer at once, and retain queues its deep push.
         let clientTimeoutMs = 15_000;
         if (isNoDeadline(params.timeout)) {
             clientTimeoutMs = null;
         }
         else if (typeof params.timeout === "number" && params.timeout > 0) {
             clientTimeoutMs = params.timeout * 1000;
+        }
+        else if (params.action === "reflect") {
+            clientTimeoutMs = 300_000;
         }
         const { timeout: _timeout, ...forwarded } = params;
         return daemonCall("/gc/hindsight", forwarded, clientTimeoutMs);

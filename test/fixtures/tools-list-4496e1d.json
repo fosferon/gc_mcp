@@ -979,7 +979,7 @@
                 "const": "infinite"
               }
             ],
-            "description": "How long to wait for the answer, in seconds. Accepts string-of-int / 'none' / 'infinity' / 'infinite'. Default 15 s."
+            "description": "How long to wait for the answer, in seconds. Accepts string-of-int / 'none' / 'infinity' / 'infinite'. Default 15 s; 300 s for reflect, which is a synthesis a model writes."
           }
         },
         "required": [

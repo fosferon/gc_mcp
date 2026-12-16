@@ -1,11 +1,10 @@
 // gc_recall takes the daemon's fourth recall mode, and gc_hindsight takes a
 // timeout: this shim's own wait for the answer. The daemon's /gc/hindsight
-// reads no timeout, so it is not forwarded. Nothing given keeps the 15 s
-// default of every daemon call.
+// reads no timeout, so it is not forwarded. A reflect with no timeout waits
+// 300 s, where every other action keeps the 15 s default.
 //
-// The deadline is read off the AbortSignal each call asks for, so the fast
-// suite can tell a given timeout, the default and "no deadline" apart without
-// waiting.
+// The deadlines are read off the AbortSignal each call asks for, so the fast
+// suite can tell 15 s, 300 s and "no deadline" apart without waiting.
 import assert from "node:assert/strict";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -101,6 +100,10 @@ try {
   assert.deepEqual(last().body, { action: "recall", query: "x" });
   assert.equal(last().deadlineMs, 15_000, "recall keeps the 15 s default");
 
+  await call("gc_hindsight", { action: "reflect", query: "x" });
+  assert.deepEqual(last().body, { action: "reflect", query: "x" });
+  assert.equal(last().deadlineMs, 300_000, "a reflect with no timeout waits 300 s");
+
   for (const [spelling, seconds] of [
     [200, 200],
     ["60", 60],
@@ -117,7 +120,7 @@ try {
   }
 
   process.stdout.write(
-    "Verified gc_recall takes hindsight_only and gc_hindsight a timeout.\n",
+    "Verified gc_recall takes hindsight_only and gc_hindsight a timeout (reflect 300 s by default).\n",
   );
 } finally {
   McpServer.prototype.connect = originalConnect;
