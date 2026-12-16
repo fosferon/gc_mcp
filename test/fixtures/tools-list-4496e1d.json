@@ -32,9 +32,10 @@
             "enum": [
               "never",
               "fallback",
-              "always"
+              "always",
+              "hindsight_only"
             ],
-            "description": "\"never\" = local only, \"fallback\" = use if no local results, \"always\" = always query the deep-memory backend too"
+            "description": "\"never\" = local only, \"fallback\" = use if no local results, \"always\" = always query the deep-memory backend too, \"hindsight_only\" = ask the deep-memory backend alone"
           },
           "include_superseded": {
             "anyOf": [
@@ -958,6 +959,27 @@
             "type": "object",
             "additionalProperties": {},
             "description": "Metadata for retained content (for retain)"
+          },
+          "timeout": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "string",
+                "const": "none"
+              },
+              {
+                "type": "string",
+                "const": "infinity"
+              },
+              {
+                "type": "string",
+                "const": "infinite"
+              }
+            ],
+            "description": "How long to wait for the answer, in seconds. Accepts string-of-int / 'none' / 'infinity' / 'infinite'. Default 15 s; 300 s for reflect, which is a synthesis a model writes."
           }
         },
         "required": [

@@ -581,10 +581,10 @@ Use include_superseded: true for historical audits.`,
           '"linear" (default) = local facts only, recency-weighted. "deep" = includes HS-imports. "full" = everything, pure BM25 (debug).',
         ),
       hindsight: z
-        .enum(["never", "fallback", "always"])
+        .enum(["never", "fallback", "always", "hindsight_only"])
         .optional()
         .describe(
-          '"never" = local only, "fallback" = use if no local results, "always" = always query the deep-memory backend too',
+          '"never" = local only, "fallback" = use if no local results, "always" = always query the deep-memory backend too, "hindsight_only" = ask the deep-memory backend alone',
         ),
       include_superseded: zBoolean()
         .optional()
@@ -1160,9 +1160,34 @@ Actions: health, recall, reflect, retain.`,
         .record(z.any())
         .optional()
         .describe("Metadata for retained content (for retain)"),
+      timeout: zTimeout()
+        .optional()
+        .describe(
+          "How long to wait for the answer, in seconds. Accepts string-of-int / 'none' / 'infinity' / 'infinite'. Default 15 s; 300 s for reflect, which is a synthesis a model writes.",
+        ),
     }),
   },
-  async (params) => daemonCall("/gc/hindsight", params),
+  async (params) => {
+    // `timeout` is this shim's own wait for the answer: the daemon's
+    // /gc/hindsight takes none, so it is not forwarded.
+    // - "none" / "infinity" / "infinite" → no client abort at all.
+    // - a number → that many seconds.
+    // - reflect, nothing given → 300 s: a synthesis a model writes takes about
+    //   30 s on a small bank, and the daemon may still be working at 15 s. 300 s
+    //   also covers the daemon's own worst case, four attempts of 60 s.
+    // - every other action, nothing given → the 15 s default: health and recall
+    //   answer at once, and retain queues its deep push.
+    let clientTimeoutMs: number | null | undefined = 15_000;
+    if (isNoDeadline(params.timeout)) {
+      clientTimeoutMs = null;
+    } else if (typeof params.timeout === "number" && params.timeout > 0) {
+      clientTimeoutMs = params.timeout * 1000;
+    } else if (params.action === "reflect") {
+      clientTimeoutMs = 300_000;
+    }
+    const { timeout: _timeout, ...forwarded } = params;
+    return daemonCall("/gc/hindsight", forwarded, clientTimeoutMs);
+  },
 );
 
 // ════════════════════════════════════════════════════════════════
