@@ -606,7 +606,7 @@ Useful when you know the exact tool name and want to dispatch it without a dedic
         inputSchema: z.object({
             name: z.string().describe("Tool name to execute"),
             arguments: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("Arguments object for the tool (default {}),"),
             session_id: z
@@ -637,11 +637,11 @@ Useful when you know the exact tool name and want to dispatch it without a dedic
             message_id: z.string().optional().describe("Message ID (for placeholders)"),
             record_type: z.string().optional().describe("Record type (for placeholders)"),
             block_json: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("Template block JSON object (for fill)"),
             values: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("Merge-field values (for fill)"),
             email: zBoolean()
@@ -663,7 +663,7 @@ Useful when you know the exact tool name and want to dispatch it without a dedic
             tool: z.string().optional().describe("Tool name (for execute)"),
             op: z.string().optional().describe("Operation name (for execute)"),
             args: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("Operation arguments object (for execute)"),
             idempotency_key: z
@@ -747,11 +747,11 @@ Key actions:
             status: z.string().optional().describe("New node status (for update_node)"),
             execution_id: z.string().optional().describe("Workflow execution ID (for bind_execution)"),
             answers: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("Answers object (for submit_answers)"),
             params: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("Override params (for launch_node)"),
             scope: z
@@ -759,13 +759,13 @@ Key actions:
                 .optional()
                 .describe("Reset scope: branch | downstream | all (default branch)"),
             context: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("Resume context object (for resume_node)"),
             input_payload: z.any().optional().describe("Node input payload"),
             output_summary: z.string().optional().describe("Node output summary"),
             resume_execution_id: z.string().optional().describe("Resume execution ID"),
-            metadata: z.record(z.any()).optional().describe("Node metadata"),
+            metadata: z.record(z.string(), z.any()).optional().describe("Node metadata"),
             capability: z.string().optional().describe("Capability scope (for recommended_action)"),
         }),
     }, async (params) => daemonCall("/gc/onboarding", params));
@@ -919,7 +919,7 @@ Actions: health, recall, reflect, retain.`,
             limit: zNumber().optional().describe("Max results (for recall, default 10)"),
             content: z.string().optional().describe("Content to retain (for retain)"),
             metadata: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("Metadata for retained content (for retain)"),
         }),
@@ -980,7 +980,7 @@ Actions:
             persona: z.string().optional().describe("Persona/agent name (for spawn; one of persona/agent_name/agent is required, else the daemon returns 400 target_required)"),
             agent_name: z.string().optional().describe("Alias for persona (for spawn)"),
             agent: z.string().optional().describe("Alias for persona (for spawn)"),
-            config: z.record(z.any()).optional().describe("Session config object (for spawn)"),
+            config: z.record(z.string(), z.any()).optional().describe("Session config object (for spawn)"),
             make_apex: zBoolean()
                 .optional()
                 .describe("Take the Apex seat on spawn. Default false: a spawned session never displaces the seat unless this is true. The response's apex_active says whether it did."),
@@ -1084,7 +1084,7 @@ Actions: spawn, turn, stop, get, list, delete.
                 .describe("Action to perform"),
             agent_name: z.string().optional().describe("Agent name (for spawn)"),
             agent: z.string().optional().describe("Alias for agent_name (for spawn)"),
-            config: z.record(z.any()).optional().describe("Session config (for spawn)"),
+            config: z.record(z.string(), z.any()).optional().describe("Session config (for spawn)"),
             session_id: z.string().optional().describe("Session ID"),
             id: z.string().optional().describe("Alias for session_id"),
             message: z.string().optional().describe("Message (for turn)"),
@@ -1282,7 +1282,7 @@ Actions:
                 .optional()
                 .describe("Decision (for resolve)"),
             edited_args: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("Edited args for edit-then-approve (for resolve)"),
         }),
@@ -1323,7 +1323,7 @@ Actions:
                 .optional()
                 .describe("Existing session ID (if omitted, a new session is spawned)"),
             agent: z.string().optional().describe("Target agent name (default: the daemon's ingress agent)"),
-            config: z.record(z.any()).optional().describe("Session config (for new sessions)"),
+            config: z.record(z.string(), z.any()).optional().describe("Session config (for new sessions)"),
         }),
     }, async (params) => daemonCall("/gc/relay", params));
     // ════════════════════════════════════════════════════════════════
@@ -1698,7 +1698,7 @@ plan is a deprecated compatibility alias for critical_path; it is not the gc_pla
                 .describe("Explicit assignment filter/value; assigned remains a compatibility alias."),
             actor: z.string().optional().describe("Actor recorded on create/comment operations."),
             metadata: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("Issue metadata for create/update. Artifact references use metadata.artifacts = [{path, role, ...}]; update replaces the metadata map, so preserve existing keys from show."),
             note: z.string().optional().describe("Comment text or close reason"),
@@ -1735,11 +1735,11 @@ plan is a deprecated compatibility alias for critical_path; it is not the gc_pla
                 .describe("Measurement value domain; defaults to any."),
             measure: z.string().optional().describe("Registered measurement name."),
             measurement: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("Measurement payload attached during update."),
             value: zNumber().optional().describe("Numeric value for action=measure."),
-            dims: z.record(z.any()).optional().describe("Dimensions for action=measure."),
+            dims: z.record(z.string(), z.any()).optional().describe("Dimensions for action=measure."),
             source: z.string().optional().describe("Source attribution for action=measure."),
             root: z
                 .string()
@@ -1787,7 +1787,7 @@ plan is a deprecated compatibility alias for critical_path; it is not the gc_pla
                 .optional()
                 .describe("Semantic interpretation for rollup."),
             attributes: z
-                .record(z.any())
+                .record(z.string(), z.any())
                 .optional()
                 .describe("Registration attributes. register_project accepts exactly: name, path, status, description, repo_url, domain, stack, canonical_path (strings) and metadata (object); register_agent accepts exactly: name, type, status, capabilities. Put these inside attributes (only description may also be given top-level); any other key is rejected with a validation error naming it."),
             path: z.string().optional().describe("JSONL file path for import_jsonl."),
@@ -2276,11 +2276,11 @@ Use params for Records query filters, sort, temporal constraints, and pagination
                 .describe("Action to perform"),
             handle: z.string().optional().describe("Record type handle for get_type"),
             type: z.string().optional().describe("Record type handle for create or list"),
-            definition: z.record(z.any()).optional().describe("Record type definition for define_type"),
-            data: z.record(z.any()).optional().describe("Record data for create or update"),
+            definition: z.record(z.string(), z.any()).optional().describe("Record type definition for define_type"),
+            data: z.record(z.string(), z.any()).optional().describe("Record data for create or update"),
             pub_id: z.string().optional().describe("Public record ID for get, update, delete, or transition"),
             event: z.string().optional().describe("Lifecycle event for transition"),
-            params: z.record(z.any()).optional().describe("List filters, sort, temporal constraints, and pagination"),
+            params: z.record(z.string(), z.any()).optional().describe("List filters, sort, temporal constraints, and pagination"),
         }),
     }, async (params) => daemonCall("/gc/records", params));
     // ════════════════════════════════════════════════════════════════
@@ -2500,7 +2500,7 @@ related projects, and strategy-sync metadata. Prefer this over maintaining sidec
                 .describe("Primary data directory, if applicable"),
             notes: z.string().optional().describe("Operator notes"),
             status: z.string().optional().describe("Project status"),
-            ports: z.record(z.unknown()).optional().describe("Named ports map"),
+            ports: z.record(z.string(), z.unknown()).optional().describe("Named ports map"),
             domains: z.array(z.string()).optional().describe("Associated domains"),
             tags: z.array(z.string()).optional().describe("Project tags"),
             commands: z.array(z.string()).optional().describe("Useful commands"),
@@ -2510,7 +2510,7 @@ related projects, and strategy-sync metadata. Prefer this over maintaining sidec
                 .optional()
                 .describe("Related project ids"),
             metadata: z
-                .record(z.unknown())
+                .record(z.string(), z.unknown())
                 .optional()
                 .describe("Additional metadata; merged into existing metadata_json"),
             source: z.string().optional().describe("Source tag for upsert"),
@@ -2553,7 +2553,7 @@ Typical flow:
                 .optional()
                 .describe('Alias for peer_agent on action="create". Prefer peer_agent for clarity.'),
             config: z
-                .record(z.unknown())
+                .record(z.string(), z.unknown())
                 .optional()
                 .describe("Optional session config stored with the conversation at creation time (e.g. purpose, project, strategy context)"),
             session_id: z
@@ -2621,7 +2621,7 @@ Actions: spawn, turn, get, list, destroy.`,
                 .describe("Session ID for turn/get/destroy"),
             message: z.string().optional().describe('User message for action="turn"'),
             config: z
-                .record(z.unknown())
+                .record(z.string(), z.unknown())
                 .optional()
                 .describe("Optional conversation config for spawn"),
         }),
@@ -3591,7 +3591,7 @@ Use 'folders' (needs endpoint_id) when a scan reports 0 new messages but the mai
                 .describe("In-Reply-To header (set automatically by reply)"),
             references_header: z.string().optional().describe("References header"),
             attachments: z
-                .array(z.record(z.any()))
+                .array(z.record(z.string(), z.any()))
                 .optional()
                 .describe("Outbound attachments: [{mail_attachment_id}] to forward a stored attachment, or [{path, filename?}] for a local file"),
             status: z
@@ -3635,8 +3635,8 @@ Actions: get, post, put, delete. Supports bearer, basic, and header auth.`,
             action: z.enum(["get", "post", "put", "delete"]).describe("HTTP method"),
             url: z.string().describe("Target URL"),
             body: z.any().optional().describe("JSON body (for post/put)"),
-            params: z.record(z.string()).optional().describe("Query parameters"),
-            headers: z.record(z.string()).optional().describe("Custom headers"),
+            params: z.record(z.string(), z.string()).optional().describe("Query parameters"),
+            headers: z.record(z.string(), z.string()).optional().describe("Custom headers"),
             auth: z
                 .object({
                 type: z.enum(["bearer", "basic", "header"]).describe("Auth type"),
@@ -3690,7 +3690,7 @@ Actions: status (last runs, pending reviews), run (trigger sync), rules (list ru
                 .optional()
                 .describe("Review item ID (for classify/dismiss)"),
             resolution: z
-                .record(z.unknown())
+                .record(z.string(), z.unknown())
                 .optional()
                 .describe("Resolution data (for classify)"),
             reason: z.string().optional().describe("Reason for dismiss"),
@@ -3730,7 +3730,7 @@ Actions: connect (register + connect), disconnect, remove, servers (list registe
                 .optional()
                 .describe("Server description (for connect)"),
             metadata: z
-                .record(z.unknown())
+                .record(z.string(), z.unknown())
                 .optional()
                 .describe("Extra config (e.g. {command, args} for stdio)"),
             server: z.string().optional().describe("Server name (for tools/call)"),
@@ -3739,7 +3739,7 @@ Actions: connect (register + connect), disconnect, remove, servers (list registe
                 .optional()
                 .describe("Tool name to call (for call action)"),
             arguments: z
-                .record(z.unknown())
+                .record(z.string(), z.unknown())
                 .optional()
                 .describe("Tool arguments (for call)"),
             timeout: zTimeout()
@@ -3907,7 +3907,7 @@ Task states: submitted → working → completed | failed | canceled | rejected.
                     .optional()
                     .describe("Context ID for conversation threading"),
                 metadata: z
-                    .record(z.unknown())
+                    .record(z.string(), z.unknown())
                     .optional()
                     .describe("Message metadata"),
             })

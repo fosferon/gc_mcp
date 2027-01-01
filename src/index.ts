@@ -409,10 +409,15 @@ function isRawShape(inputSchema: unknown): inputSchema is RootShape {
 }
 
 function isZodV4Schema(schema: unknown): boolean {
-  // `ZodType` is the v3 public base class. Zod v4 Classic and Mini schemas
-  // are not instances of it, even though both versions implement Standard
-  // Schema (so `~standard` is not a version discriminator).
-  return !(schema instanceof z.ZodType);
+  // Zod v4 Classic and Mini schemas carry their definition under `_zod`; a v3
+  // schema has `_def` only. Since the dependency moved to Zod v4 (2026-12-29),
+  // `instanceof z.ZodType` is true for our own schemas and says nothing: a v3
+  // field is recognised by what it lacks and is refused by name.
+  return (
+    !!schema &&
+    typeof schema === "object" &&
+    (schema as { _zod?: { def?: unknown } })._zod?.def !== undefined
+  );
 }
 
 function unsupportedRootParameterMessage(
@@ -442,68 +447,24 @@ function unsupportedRootSchema(): never {
  * tools/list and leaves declared nested-map schemas unchanged.
  */
 function strictRootInputSchema(inputSchema: unknown): unknown {
-  if (inputSchema === undefined) {
-    return z
-      .object(
-        {},
-        {
-          errorMap: (issue, ctx) =>
-            issue.code === "unrecognized_keys"
-              ? { message: unsupportedRootParameterMessage({}, issue.keys) }
-              : { message: ctx.defaultError },
-        },
-      )
-      .strict();
-  }
+  const rootShape: RootShape =
+    inputSchema === undefined
+      ? {}
+      : isRawShape(inputSchema)
+        ? inputSchema
+        : objectShape(inputSchema);
 
-  const rawShape = isRawShape(inputSchema);
-  const objectSchema = inputSchema as { shape?: unknown; strict?: unknown };
-
-  if (!rawShape && hasRootRefinement(inputSchema)) unsupportedRootSchema();
-
-  const candidateShape = rawShape ? inputSchema : objectSchema.shape;
-  const shape =
-    typeof candidateShape === "function" ? candidateShape() : candidateShape;
-
-  if (!shape || typeof shape !== "object" || !Object.values(shape).every(isSchema)) {
-    unsupportedRootSchema();
-  }
-
-  const rootShape = shape as RootShape;
-  const fields = Object.values(rootShape);
-  const usesZodV4 = rawShape
-    ? fields.some(isZodV4Schema)
-    : isZodV4Schema(inputSchema);
-
-  if (usesZodV4 && !fields.every(isZodV4Schema)) {
-    throw new TypeError("MCP tool inputSchema cannot mix Zod v3 and v4 fields.");
-  }
-
-  // Newer SDKs surface only the issue message, not issue.keys, so the message
-  // is built per issue to keep naming the rejected parameter(s).
-  const v3ErrorMap: z.ZodErrorMap = (issue, ctx) =>
-    issue.code === "unrecognized_keys"
-      ? { message: unsupportedRootParameterMessage(rootShape, issue.keys) }
-      : { message: ctx.defaultError };
-
-  if (!usesZodV4 && !rawShape && objectSchema instanceof z.ZodObject) {
-    return new z.ZodObject({
-      ...objectSchema._def,
-      unknownKeys: "strict",
-      errorMap: v3ErrorMap,
-    });
-  }
-
-  if (!usesZodV4) {
-    return z
-      .object(rootShape as z.ZodRawShape, { errorMap: v3ErrorMap })
-      .strict();
+  if (!Object.values(rootShape).every(isZodV4Schema)) {
+    throw new TypeError(
+      "MCP tool inputSchema fields must be Zod v4 schemas: this build of gc_mcp uses Zod v4, and a Zod v3 field cannot be made strict here.",
+    );
   }
 
   // Zod v4's strict() has no per-schema error argument. Recreate only its
   // public object shape with a public error callback so the recovery message
-  // includes this tool's accepted root parameters. This also adapts v4-mini
-  // raw shapes to the SDK's normalizable v4 Classic object form.
+  // includes this tool's accepted root parameters; any other issue falls
+  // through to Zod's own message. This also adapts v4-mini raw shapes to the
+  // SDK's normalizable v4 Classic object form.
   return z4
     .object(rootShape as z4.ZodRawShape, {
       error: (issue) =>
@@ -512,6 +473,20 @@ function strictRootInputSchema(inputSchema: unknown): unknown {
           : undefined,
     })
     .strict();
+}
+
+/** The shape behind a Zod object schema, or the refusal for anything else. */
+function objectShape(inputSchema: unknown): RootShape {
+  if (hasRootRefinement(inputSchema)) unsupportedRootSchema();
+
+  const candidateShape = (inputSchema as { shape?: unknown }).shape;
+  const shape = typeof candidateShape === "function" ? candidateShape() : candidateShape;
+
+  if (!shape || typeof shape !== "object" || !Object.values(shape).every(isSchema)) {
+    unsupportedRootSchema();
+  }
+
+  return shape as RootShape;
 }
 
 
