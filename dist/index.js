@@ -17,7 +17,6 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { z } from "zod";
 import * as z4 from "zod/v4";
 import { randomUUID } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -312,10 +311,13 @@ function isRawShape(inputSchema) {
         Object.values(inputSchema).every(isSchema));
 }
 function isZodV4Schema(schema) {
-    // `ZodType` is the v3 public base class. Zod v4 Classic and Mini schemas
-    // are not instances of it, even though both versions implement Standard
-    // Schema (so `~standard` is not a version discriminator).
-    return !(schema instanceof z.ZodType);
+    // Zod v4 Classic and Mini schemas carry their definition under `_zod`; a v3
+    // schema has `_def` only. Since the dependency moved to Zod v4 (2026-12-29),
+    // `instanceof z.ZodType` is true for our own schemas and says nothing: a v3
+    // field is recognised by what it lacks and is refused by name.
+    return (!!schema &&
+        typeof schema === "object" &&
+        schema._zod?.def !== undefined);
 }
 function unsupportedRootParameterMessage(shape, rejected = []) {
     const named = rejected.length ? ` Rejected: ${rejected.join(", ")}.` : "";
@@ -334,53 +336,19 @@ function unsupportedRootSchema() {
  * tools/list and leaves declared nested-map schemas unchanged.
  */
 function strictRootInputSchema(inputSchema) {
-    if (inputSchema === undefined) {
-        return z
-            .object({}, {
-            errorMap: (issue, ctx) => issue.code === "unrecognized_keys"
-                ? { message: unsupportedRootParameterMessage({}, issue.keys) }
-                : { message: ctx.defaultError },
-        })
-            .strict();
-    }
-    const rawShape = isRawShape(inputSchema);
-    const objectSchema = inputSchema;
-    if (!rawShape && hasRootRefinement(inputSchema))
-        unsupportedRootSchema();
-    const candidateShape = rawShape ? inputSchema : objectSchema.shape;
-    const shape = typeof candidateShape === "function" ? candidateShape() : candidateShape;
-    if (!shape || typeof shape !== "object" || !Object.values(shape).every(isSchema)) {
-        unsupportedRootSchema();
-    }
-    const rootShape = shape;
-    const fields = Object.values(rootShape);
-    const usesZodV4 = rawShape
-        ? fields.some(isZodV4Schema)
-        : isZodV4Schema(inputSchema);
-    if (usesZodV4 && !fields.every(isZodV4Schema)) {
-        throw new TypeError("MCP tool inputSchema cannot mix Zod v3 and v4 fields.");
-    }
-    // Newer SDKs surface only the issue message, not issue.keys, so the message
-    // is built per issue to keep naming the rejected parameter(s).
-    const v3ErrorMap = (issue, ctx) => issue.code === "unrecognized_keys"
-        ? { message: unsupportedRootParameterMessage(rootShape, issue.keys) }
-        : { message: ctx.defaultError };
-    if (!usesZodV4 && !rawShape && objectSchema instanceof z.ZodObject) {
-        return new z.ZodObject({
-            ...objectSchema._def,
-            unknownKeys: "strict",
-            errorMap: v3ErrorMap,
-        });
-    }
-    if (!usesZodV4) {
-        return z
-            .object(rootShape, { errorMap: v3ErrorMap })
-            .strict();
+    const rootShape = inputSchema === undefined
+        ? {}
+        : isRawShape(inputSchema)
+            ? inputSchema
+            : objectShape(inputSchema);
+    if (!Object.values(rootShape).every(isZodV4Schema)) {
+        throw new TypeError("MCP tool inputSchema fields must be Zod v4 schemas: this build of gc_mcp uses Zod v4, and a Zod v3 field cannot be made strict here.");
     }
     // Zod v4's strict() has no per-schema error argument. Recreate only its
     // public object shape with a public error callback so the recovery message
-    // includes this tool's accepted root parameters. This also adapts v4-mini
-    // raw shapes to the SDK's normalizable v4 Classic object form.
+    // includes this tool's accepted root parameters; any other issue falls
+    // through to Zod's own message. This also adapts v4-mini raw shapes to the
+    // SDK's normalizable v4 Classic object form.
     return z4
         .object(rootShape, {
         error: (issue) => issue.code === "unrecognized_keys"
@@ -388,6 +356,17 @@ function strictRootInputSchema(inputSchema) {
             : undefined,
     })
         .strict();
+}
+/** The shape behind a Zod object schema, or the refusal for anything else. */
+function objectShape(inputSchema) {
+    if (hasRootRefinement(inputSchema))
+        unsupportedRootSchema();
+    const candidateShape = inputSchema.shape;
+    const shape = typeof candidateShape === "function" ? candidateShape() : candidateShape;
+    if (!shape || typeof shape !== "object" || !Object.values(shape).every(isSchema)) {
+        unsupportedRootSchema();
+    }
+    return shape;
 }
 // ════════════════════════════════════════════════════════════════
 // GC-7182: shared state, reload registry and the notice
